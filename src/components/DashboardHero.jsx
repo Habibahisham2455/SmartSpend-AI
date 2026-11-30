@@ -59,7 +59,7 @@ export default function DashboardHero({
             <h2 className="text-4xl sm:text-5xl font-black tracking-tight">
               {formatCurrency(animatedBalance)}
             </h2>
-            <span className="text-sm font-semibold opacity-80">USD</span>
+            <span className="text-sm font-semibold opacity-80">EGP</span>
           </div>
 
           <p className="text-xs sm:text-sm text-white/80 font-medium">

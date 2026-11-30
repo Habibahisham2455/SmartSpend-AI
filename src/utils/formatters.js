@@ -8,7 +8,7 @@
  * @param {string} currency
  * @returns {string} e.g. "$1,234.56"
  */
-export function formatCurrency(amount, currency = 'USD') {
+export function formatCurrency(amount, currency = 'EGP') {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,

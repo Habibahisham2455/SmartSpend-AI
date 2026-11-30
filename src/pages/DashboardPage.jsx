@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, PiggyBank, Target } from 'lucide-react';
+import { Plus, PiggyBank, Target, Calendar, Landmark, Briefcase, Sun, ArrowUpRight } from 'lucide-react';
 import { useFinance } from '../hooks/useFinance';
-import { getMonthlyTotals, getByCategory } from '../utils/calculations';
+import {
+  getMonthlyTotals,
+  getByCategory,
+  getMonthCalendarStats,
+  calculateRoutineMonthlyExpense,
+} from '../utils/calculations';
 import { getCategoryAlerts, getBudgetStatus } from '../utils/budget';
 import { getInsights } from '../utils/insights';
 import { getGoalProgress } from '../utils/goals';
@@ -21,7 +26,7 @@ import ProgressBar from '../components/ui/ProgressBar';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const { transactions, budgets, goals } = useFinance();
+  const { transactions, budgets, goals, routineExpenses = [], bankAccounts = [] } = useFinance();
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
 
   // Compute for current active month (e.g. Nov 2026)
@@ -30,6 +35,22 @@ export default function DashboardPage() {
   const month = now.getMonth() + 1;
 
   const { income, expenses, balance } = getMonthlyTotals(transactions, year, month);
+
+  // Month stats & 5-day work vs 2-day vacation calculation
+  const stats = getMonthCalendarStats(year, month);
+  const dailyWorkCost = routineExpenses
+    .filter((r) => r.days?.length === 5 && r.days?.every((d) => d >= 1 && d <= 5))
+    .reduce((sum, r) => sum + r.cost, 0);
+  const dailyVacationCost = routineExpenses
+    .filter((r) => r.days?.length === 2 && r.days?.every((d) => d === 0 || d === 6))
+    .reduce((sum, r) => sum + r.cost, 0);
+
+  const routineProjection = calculateRoutineMonthlyExpense({
+    workdayDailyCost: dailyWorkCost,
+    weekendDailyCost: dailyVacationCost,
+    year,
+    month,
+  });
 
   // Current month transactions
   const currentMonthTx = transactions.filter((tx) => {
@@ -212,6 +233,102 @@ export default function DashboardPage() {
                     </div>
                   );
                 })}
+              </div>
+            </Card>
+          )}
+
+          {/* 5-Day Work vs 2-Day Vacation Routine Projection Widget */}
+          <Card padding="md">
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center">
+                  <Calendar className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[var(--text-main)]">
+                    Work & Vacation Routine
+                  </h3>
+                  <span className="text-[11px] text-slate-400">
+                    {stats.totalDays} days in {monthNames[month - 1]}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/routine')}
+                className="inline-flex items-center gap-0.5 text-xs font-bold text-[#8C52FF] hover:underline cursor-pointer"
+              >
+                <span>Edit</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between p-2 rounded-xl bg-blue-50/50 dark:bg-blue-950/20">
+                <div className="flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-blue-500" />
+                  <span>5-Day Workdays ({stats.workdays}d)</span>
+                </div>
+                <span className="font-bold text-blue-700 dark:text-blue-300">
+                  {formatCurrency(routineProjection.workdayTotal)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between p-2 rounded-xl bg-amber-50/50 dark:bg-amber-950/20">
+                <div className="flex items-center gap-2">
+                  <Sun className="w-4 h-4 text-amber-500" />
+                  <span>2-Day Vacation ({stats.weekendDays}d)</span>
+                </div>
+                <span className="font-bold text-amber-700 dark:text-amber-300">
+                  {formatCurrency(routineProjection.weekendTotal)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] font-bold">
+                <span className="text-slate-500">Month Projected Total:</span>
+                <span className="text-sm font-black text-[#8C52FF]">
+                  {formatCurrency(routineProjection.monthlyProjectedTotal)}
+                </span>
+              </div>
+            </div>
+          </Card>
+
+          {/* Active Bank Accounts Widget */}
+          {bankAccounts && bankAccounts.length > 0 && (
+            <Card padding="md">
+              <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-600 flex items-center justify-center">
+                    <Landmark className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-[var(--text-main)]">Bank Accounts</h3>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/profile')}
+                  className="text-xs font-bold text-[#8C52FF] hover:underline cursor-pointer"
+                >
+                  Manage
+                </button>
+              </div>
+
+              <div className="space-y-2 text-xs">
+                {bankAccounts.map((account) => (
+                  <div
+                    key={account.id}
+                    className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                  >
+                    <div>
+                      <span className="font-bold text-[var(--text-main)] block">{account.bankName}</span>
+                      <span className="text-[10px] text-slate-400 font-mono">{account.accountNumber}</span>
+                    </div>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(account.balance)}
+                    </span>
+                  </div>
+                ))}
               </div>
             </Card>
           )}

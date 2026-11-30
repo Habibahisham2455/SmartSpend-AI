@@ -52,3 +52,50 @@ export const SEED_GOALS = [
     createdAt: '2026-10-01',
   },
 ];
+
+export const SEED_ROUTINE_EXPENSES = [
+  {
+    id: 'routine-1',
+    title: 'Workday Lunch & Transit',
+    category: 'Food & Dining',
+    cost: 18.00,
+    days: [1, 2, 3, 4, 5], // Mon-Fri (5 work days)
+  },
+  {
+    id: 'routine-2',
+    title: 'Morning Coffee',
+    category: 'Coffee & Drinks',
+    cost: 4.50,
+    days: [1, 2, 3, 4, 5], // Mon-Fri (5 work days)
+  },
+  {
+    id: 'routine-3',
+    title: 'Weekend Outing & Dining',
+    category: 'Food & Dining',
+    cost: 45.00,
+    days: [0, 6], // Sat-Sun (2 vacation days)
+  },
+];
+
+export const SEED_BANK_ACCOUNTS = [
+  {
+    id: 'bank-1',
+    bankName: 'Chase Bank',
+    accountType: 'Checking',
+    accountNumber: '•••• 4321',
+    balance: 2450.00,
+  },
+  {
+    id: 'bank-2',
+    bankName: 'Bank of America',
+    accountType: 'Savings',
+    accountNumber: '•••• 8899',
+    balance: 5120.00,
+  },
+];
+
+export const SEED_PROFILE = {
+  name: 'Ibrahim',
+  monthlyIncome: 3200,
+  currency: 'EGP',
+};

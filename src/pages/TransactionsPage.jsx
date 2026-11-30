@@ -1,10 +1,12 @@
 import { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, Plus, Filter, ArrowUpDown } from 'lucide-react';
+import { Search, Plus, Filter, ArrowUpDown, TrendingUp, TrendingDown, Wallet } from 'lucide-react';
 import { useFinance } from '../hooks/useFinance';
 import { useToast } from '../components/ui/Toast';
 import { CATEGORIES } from '../data/categories';
+import { getMonthlyTotals } from '../utils/calculations';
 import PageHeader from '../components/layout/PageHeader';
+import TransactionForm from '../components/TransactionForm';
 import TransactionList from '../components/TransactionList';
 import QuickAddModal from '../components/QuickAddModal';
 import Modal from '../components/ui/Modal';
@@ -97,12 +99,25 @@ export default function TransactionsPage() {
     );
   };
 
+  const now = new Date();
+  const activeYear = selectedMonth !== 'ALL' ? Number(selectedMonth.slice(0, 4)) : now.getFullYear();
+  const activeMonth = selectedMonth !== 'ALL' ? Number(selectedMonth.slice(5, 7)) : now.getMonth() + 1;
+  const monthlySummary = getMonthlyTotals(transactions, activeYear, activeMonth);
+
+  const handleInlineAdd = (data) => {
+    dispatch({ type: 'ADD_TRANSACTION', payload: data });
+    showToast(
+      `${data.type === 'income' ? 'Income' : 'Expense'} added: ${formatCurrency(data.amount)} (${data.category})`,
+      'success'
+    );
+  };
+
   return (
     <div className="space-y-6 pb-12">
       {/* Page Header */}
       <PageHeader
-        title="Transactions"
-        subtitle={`Viewing ${filteredTransactions.length} of ${transactions.length} total entries`}
+        title="Enter & Track Transactions"
+        subtitle={`Enter your income and expenses once — monthly totals update automatically (${activeYear}-${String(activeMonth).padStart(2, '0')})`}
         actions={
           <Button
             variant="primary"
@@ -110,10 +125,52 @@ export default function TransactionsPage() {
             icon={Plus}
             onClick={() => setIsQuickAddOpen(true)}
           >
-            Add Transaction
+            Quick Add
           </Button>
         }
       />
+
+      {/* Live Monthly Calculation Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card padding="sm" className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="text-xs text-slate-400 block font-medium">Monthly Income</span>
+            <span className="text-lg font-black text-emerald-600">
+              {formatCurrency(monthlySummary.income)}
+            </span>
+          </div>
+        </Card>
+
+        <Card padding="sm" className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
+            <TrendingDown className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="text-xs text-slate-400 block font-medium">Monthly Expenses</span>
+            <span className="text-lg font-black text-rose-600">
+              {formatCurrency(monthlySummary.expenses)}
+            </span>
+          </div>
+        </Card>
+
+        <Card padding="sm" className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#8C52FF]/10 text-[#8C52FF] flex items-center justify-center shrink-0">
+            <Wallet className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="text-xs text-slate-400 block font-medium">Monthly Balance</span>
+            <span className="text-lg font-black text-[var(--text-main)]">
+              {formatCurrency(monthlySummary.balance)}
+            </span>
+          </div>
+        </Card>
+      </div>
+
+      {/* Inline Entry Form (First-open data entry) */}
+      <TransactionForm onSubmit={handleInlineAdd} />
 
       {/* Filter & Search Bar Card */}
       <Card padding="md" className="space-y-4">

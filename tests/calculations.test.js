@@ -6,6 +6,10 @@ import {
   getByCategory,
   getMonthlyTotals,
   getTopCategory,
+  getDaysInMonth,
+  getMonthCalendarStats,
+  calculateRoutineMonthlyExpense,
+  calculateRecurringScheduleExpense,
 } from '../src/utils/calculations.js';
 
 const TX = [
@@ -132,5 +136,81 @@ describe('getTopCategory', () => {
   it('returns single category when only one expense', () => {
     const single = [{ id: 'z', type: 'expense', amount: 50, category: 'Transport', note: '', date: '2026-11-01' }];
     expect(getTopCategory(single)).toBe('Transport');
+  });
+});
+
+describe('getDaysInMonth', () => {
+  it('returns 31 days for January, March, May, July, August, October, December', () => {
+    expect(getDaysInMonth(2026, 1)).toBe(31);
+    expect(getDaysInMonth(2026, 12)).toBe(31);
+  });
+
+  it('returns 30 days for April, June, September, November', () => {
+    expect(getDaysInMonth(2026, 4)).toBe(30);
+    expect(getDaysInMonth(2026, 11)).toBe(30);
+  });
+
+  it('handles February leap year vs non-leap year', () => {
+    expect(getDaysInMonth(2024, 2)).toBe(29); // Leap year
+    expect(getDaysInMonth(2025, 2)).toBe(28); // Standard year
+  });
+});
+
+describe('getMonthCalendarStats', () => {
+  it('correctly calculates workdays (5 days) and weekend days (2 days) summing to total days', () => {
+    // November 2026 has 30 days (Nov 1 is Sunday)
+    const stats = getMonthCalendarStats(2026, 11);
+    expect(stats.totalDays).toBe(30);
+    expect(stats.workdays + stats.weekendDays).toBe(30);
+    expect(stats.workdays).toBe(21);
+    expect(stats.weekendDays).toBe(9);
+  });
+
+  it('handles 31-day month correctly (e.g. December 2026)', () => {
+    const stats = getMonthCalendarStats(2026, 12);
+    expect(stats.totalDays).toBe(31);
+    expect(stats.workdays + stats.weekendDays).toBe(31);
+  });
+});
+
+describe('calculateRoutineMonthlyExpense', () => {
+  it('multiplies 5-day work cost and 2-day vacation cost by exact days in the month', () => {
+    // Nov 2026: 21 workdays, 9 weekend days
+    const result = calculateRoutineMonthlyExpense({
+      workdayDailyCost: 20, // $20/day on workdays (lunch, transit)
+      weekendDailyCost: 50, // $50/day on vacation/weekends
+      year: 2026,
+      month: 11,
+    });
+
+    expect(result.workdays).toBe(21);
+    expect(result.weekendDays).toBe(9);
+    expect(result.workdayTotal).toBe(21 * 20); // 420
+    expect(result.weekendTotal).toBe(9 * 50); // 450
+    expect(result.monthlyProjectedTotal).toBe(870);
+  });
+
+  it('handles 0 costs and empty inputs safely', () => {
+    const result = calculateRoutineMonthlyExpense({
+      year: 2026,
+      month: 11,
+    });
+    expect(result.monthlyProjectedTotal).toBe(0);
+  });
+});
+
+describe('calculateRecurringScheduleExpense', () => {
+  it('multiplies day-of-week scheduled expenses by their exact count in the month', () => {
+    // Schedule gym on Mon (1), Wed (3), Fri (5) at $10 each
+    const schedule = [
+      { title: 'Gym & Shake', category: 'Health', cost: 10, days: [1, 3, 5] },
+    ];
+    const stats = getMonthCalendarStats(2026, 11);
+    const expectedOccurrences =
+      stats.dayOfWeekCounts[1] + stats.dayOfWeekCounts[3] + stats.dayOfWeekCounts[5];
+
+    const result = calculateRecurringScheduleExpense(schedule, 2026, 11);
+    expect(result.itemTotals[0].occurrences).toBe(expectedOccurrences);
+    expect(result.grandTotal).toBe(expectedOccurrences * 10);
   });
 });
