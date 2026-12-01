@@ -12,6 +12,7 @@ const DEFAULT_STATE = {
   goals: [],
   routineExpenses: [],
   bankAccounts: [],
+  installments: [],
   profile: {
     name: '',
     monthlyIncome: 0,
@@ -114,6 +115,48 @@ function financeReducer(state, action) {
       };
     }
 
+    case 'ADD_INSTALLMENT': {
+      const newInstallment = {
+        id: crypto.randomUUID(),
+        status: 'unpaid',
+        paidDate: null,
+        alertDays: 7,
+        ...action.payload,
+      };
+      return {
+        ...state,
+        installments: [...(state.installments || []), newInstallment],
+      };
+    }
+
+    case 'MARK_INSTALLMENT_PAID': {
+      return {
+        ...state,
+        installments: (state.installments || []).map((inst) =>
+          inst.id === action.payload
+            ? { ...inst, status: 'paid', paidDate: new Date().toISOString().slice(0, 10) }
+            : inst
+        ),
+      };
+    }
+
+    case 'UPDATE_INSTALLMENT': {
+      const { id, ...updates } = action.payload;
+      return {
+        ...state,
+        installments: (state.installments || []).map((inst) =>
+          inst.id === id ? { ...inst, ...updates } : inst
+        ),
+      };
+    }
+
+    case 'DELETE_INSTALLMENT': {
+      return {
+        ...state,
+        installments: (state.installments || []).filter((inst) => inst.id !== action.payload),
+      };
+    }
+
     case 'UPDATE_PROFILE': {
       return {
         ...state,
@@ -143,6 +186,7 @@ export function FinanceProvider({ children }) {
           ...persisted,
           routineExpenses: persisted.routineExpenses ?? DEFAULT_STATE.routineExpenses,
           bankAccounts: persisted.bankAccounts ?? DEFAULT_STATE.bankAccounts,
+          installments: persisted.installments ?? DEFAULT_STATE.installments,
           profile: persisted.profile ?? DEFAULT_STATE.profile,
         }
       : DEFAULT_STATE
@@ -188,6 +232,7 @@ export function FinanceProvider({ children }) {
     goals: state.goals,
     routineExpenses: state.routineExpenses || [],
     bankAccounts: state.bankAccounts || [],
+    installments: state.installments || [],
     profile: state.profile || DEFAULT_STATE.profile,
   };
 

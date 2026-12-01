@@ -22,6 +22,7 @@ from logic.calculations import (
 )
 from logic.goals import get_goal_progress, get_months_to_goal, is_goal_met
 from logic.insights import get_insights
+from logic.installments import get_installment_alerts
 
 DATA_FILE = Path(__file__).parent / "data.json"
 
@@ -33,6 +34,7 @@ def _default_store() -> dict:
         "goals": [],
         "routineExpenses": [],
         "bankAccounts": [],
+        "installments": [],
         "profile": {"name": "", "monthlyIncome": 0.0, "currency": "EGP"},
     }
 
@@ -109,6 +111,20 @@ class ProfileUpdate(BaseModel):
 
 class SmsParseRequest(BaseModel):
     smsText: str
+
+
+class InstallmentCreate(BaseModel):
+    title: str = Field(..., min_length=1)
+    amount: float = Field(..., gt=0)
+    endDate: str = Field(..., min_length=10, max_length=10)  # ISO YYYY-MM-DD
+    alertDays: int = Field(default=7, ge=1, le=90)
+
+
+class InstallmentUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1)
+    amount: float | None = Field(default=None, gt=0)
+    endDate: str | None = Field(default=None, min_length=10, max_length=10)
+    alertDays: int | None = Field(default=None, ge=1, le=90)
 
 
 # ─── Routes ───────────────────────────────────────────────────────────────────
@@ -298,3 +314,67 @@ def parse_sms_endpoint(payload: SmsParseRequest):
     if not result["success"]:
         raise HTTPException(status_code=400, detail=result["error"])
     return result
+
+
+# ─── Installments ─────────────────────────────────────────────────────────────
+
+
+@app.get("/api/installments")
+def list_installments():
+    store = load_store()
+    return store.get("installments", [])
+
+
+@app.post("/api/installments")
+def add_installment(payload: InstallmentCreate):
+    store = load_store()
+    inst = payload.model_dump()
+    inst["id"] = str(uuid.uuid4())
+    inst["status"] = "unpaid"
+    inst["paidDate"] = None
+    if "installments" not in store:
+        store["installments"] = []
+    store["installments"].append(inst)
+    save_store(store)
+    return inst
+
+
+@app.patch("/api/installments/{inst_id}")
+def update_installment(inst_id: str, payload: InstallmentUpdate):
+    store = load_store()
+    updates = payload.model_dump(exclude_none=True)
+    for inst in store.get("installments", []):
+        if inst["id"] == inst_id:
+            inst.update(updates)
+            save_store(store)
+            return inst
+    raise HTTPException(status_code=404, detail="Installment not found")
+
+
+@app.patch("/api/installments/{inst_id}/pay")
+def mark_installment_paid(inst_id: str):
+    store = load_store()
+    for inst in store.get("installments", []):
+        if inst["id"] == inst_id:
+            inst["status"] = "paid"
+            inst["paidDate"] = date.today().isoformat()
+            save_store(store)
+            return inst
+    raise HTTPException(status_code=404, detail="Installment not found")
+
+
+@app.delete("/api/installments/{inst_id}")
+def delete_installment(inst_id: str):
+    store = load_store()
+    before = len(store.get("installments", []))
+    store["installments"] = [i for i in store.get("installments", []) if i["id"] != inst_id]
+    if len(store["installments"]) == before:
+        raise HTTPException(status_code=404, detail="Installment not found")
+    save_store(store)
+    return {"deleted": inst_id}
+
+
+@app.get("/api/installments/alerts")
+def installment_alerts():
+    store = load_store()
+    return get_installment_alerts(store.get("installments", []))
