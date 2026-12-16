@@ -1,0 +1,8 @@
+{
+    "liveServer.settings.port": 5501,
+    "terminal.integrated.cwd": "${workspaceFolder}/SmartSpend-AI",
+    "python.defaultInterpreterPath": "${workspaceFolder}/SmartSpend-AI/backend/.venv/Scripts/python.exe",
+    "python.analysis.extraPaths": [
+        "${workspaceFolder}/SmartSpend-AI/backend"
+    ]
+}
